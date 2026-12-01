@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.ipynb_checkpoints/
+# Environment and secrets
+.env.*
+!.env.example
+
+# Python cache
+*.pyo
+
+# Editor files
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
