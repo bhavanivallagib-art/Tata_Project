@@ -19,23 +19,27 @@ The project uses synthetic subscriber data to demonstrate how technology can hel
 ## 3. Project Modules
 
 ### Part A: Data Foundation
+
 - Generate synthetic subscriber data.
 - Clean and prepare datasets.
 - Store and manage data using SQLite.
 - Perform data validation and auditing.
 
 ### Part B: Churn Prediction
+
 - Train Logistic Regression and Random Forest models.
 - Predict whether a subscriber is likely to stay or churn.
 - Save trained models for future predictions.
 
 ### Part C: Customer Segmentation & Revenue Analysis
+
 - Apply K-Means clustering to segment subscribers.
 - Analyze customer groups and their characteristics.
 - Perform revenue analysis.
 - Generate visualizations.
 
 ### Part D: AI Support Copilot
+
 - Integrate an LLM client with a mock LLM for offline testing.
 - Classify customer support tickets.
 - Compare zero-shot and few-shot classification.
@@ -96,10 +100,16 @@ Tata_Project/
 ### Step 1: Clone the repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/bhavanivallagib-art/Tata_Project.git
 ```
 
-### Step 2: Install dependencies
+### Step 2: Open the project folder
+
+```bash
+cd Tata_Project
+```
+
+### Step 3: Install dependencies
 
 ```bash
 pip install -r requirements.txt
@@ -159,7 +169,7 @@ The ticket classification module evaluates zero-shot and few-shot classification
 | Zero-shot Classification | 84.25% |
 | Few-shot Classification | 97.26% |
 
-Few-shot classification achieved better accuracy on the evaluated ticket dataset.
+Few-shot classification achieved better accuracy on the evaluated ticket dataset of 146 readable tickets.
 
 ## 9. Customer Support Features
 
