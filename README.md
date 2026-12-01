@@ -1,203 +1,106 @@
 # Tata Play Subscriber Retention & Support Copilot
 
-## 1. Project Overview
+## Overview
 
-The **Tata Play Subscriber Retention & Support Copilot** is a data-driven project that combines Data Analytics, Machine Learning, and Generative AI concepts to understand subscriber behaviour, predict customer churn, segment customers, analyze revenue, and assist customer support operations.
+This project combines Data Analytics, Machine Learning, and Generative AI concepts to analyze Tata Play subscriber behaviour, predict churn, segment customers, analyze revenue, and support customer service operations.
 
-The project uses synthetic subscriber data to demonstrate how technology can help improve customer retention and customer support.
+The project uses synthetic data for demonstration.
 
-## 2. Project Objectives
+## Reproduce
 
-- Analyze subscriber information and behaviour.
-- Predict customer churn using Machine Learning models.
-- Group subscribers into meaningful customer segments.
-- Analyze subscriber revenue patterns.
-- Classify customer support tickets using an LLM-based approach.
-- Retrieve relevant customer support policies.
-- Look up subscriber information and generate churn predictions.
-
-## 3. Project Modules
-
-### Part A: Data Foundation
-
-- Generate synthetic subscriber data.
-- Clean and prepare datasets.
-- Store and manage data using SQLite.
-- Perform data validation and auditing.
-
-### Part B: Churn Prediction
-
-- Train Logistic Regression and Random Forest models.
-- Predict whether a subscriber is likely to stay or churn.
-- Save trained models for future predictions.
-
-### Part C: Customer Segmentation & Revenue Analysis
-
-- Apply K-Means clustering to segment subscribers.
-- Analyze customer groups and their characteristics.
-- Perform revenue analysis.
-- Generate visualizations.
-
-### Part D: AI Support Copilot
-
-- Integrate an LLM client with a mock LLM for offline testing.
-- Classify customer support tickets.
-- Compare zero-shot and few-shot classification.
-- Retrieve relevant customer support policies.
-- Search subscriber records using Subscriber ID.
-- Display churn predictions using trained ML models.
-
-## 4. Technologies Used
-
-| Technology | Purpose |
-|---|---|
-| Python | Main programming language |
-| Pandas | Data processing |
-| NumPy | Numerical operations |
-| Scikit-learn | Machine Learning |
-| Matplotlib | Data visualization |
-| Seaborn | Statistical visualization |
-| SQLAlchemy | Database operations |
-| SQLite | Database |
-| Joblib | Model saving and loading |
-| Requests | API communication |
-| Generative AI | Customer support assistance |
-
-## 5. Project Structure
-
-```text
-Tata_Project/
-│
-├── data/
-│   ├── raw/
-│   ├── clean/
-│   └── policies/
-│
-├── outputs/
-│
-├── SQL/
-│
-├── src/
-│   ├── clean_data.py
-│   ├── train_model.py
-│   ├── predict_churn.py
-│   ├── customer_segmentation.py
-│   ├── revenue_analysis.py
-│   ├── llm_client.py
-│   ├── test_llm_client.py
-│   ├── ticket_classifier.py
-│   └── support_copilot.py
-│
-├── generate_data.py
-├── mock_llm.py
-├── requirements.txt
-├── README.md
-└── .gitignore
-```
-
-## 6. Installation
-
-### Step 1: Clone the repository
+Clone the repository and install dependencies:
 
 ```bash
-git clone https://github.com/bhavanivallagib-art/Tata_Project.git
-```
-
-### Step 2: Open the project folder
-
-```bash
+git clone -b main https://github.com/bhavanivallagib-art/Tata_Project.git
 cd Tata_Project
-```
-
-### Step 3: Install dependencies
-
-```bash
 pip install -r requirements.txt
 ```
 
-## 7. How to Run the Project
-
-Run the following commands from the project root directory.
-
-### Part A: Data Foundation
+Run the project from its root directory:
 
 ```bash
 py generate_data.py
 py src/clean_data.py
-```
-
-### Part B: Churn Prediction
-
-```bash
 py src/train_model.py
 py src/predict_churn.py
-```
-
-### Part C: Customer Segmentation & Revenue Analysis
-
-```bash
 py src/customer_segmentation.py
 py src/revenue_analysis.py
-```
-
-### Part D: AI Support Copilot
-
-Test the LLM client:
-
-```bash
 py src/test_llm_client.py
-```
-
-Run ticket classification:
-
-```bash
 py src/ticket_classifier.py
+py src/copilot.py
 ```
 
-Run the customer support copilot:
+## Part A
 
-```bash
-py src/support_copilot.py
-```
+### Data Foundation
 
-## 8. Ticket Classification Results
+- Subscribers: 2,415 raw rows; 2,400 after duplicate removal.
+- Recharges: 13,055 raw rows; 12,985 after duplicate removal.
+- Plans: 6 rows.
+- Successful recharges: 11,442.
+- Failed recharges: 1,422.
+- Pending recharges: 121.
+- Total successful recharge amount: ₹6,457,573.
+- No invalid recharge amounts or dates remained after cleaning.
 
-The ticket classification module evaluates zero-shot and few-shot classification approaches.
+The project performs data cleaning, validation, auditing, and SQLite database creation.
 
-| Approach | Accuracy |
+## Part B
+
+### Churn Prediction
+
+Two classification models were trained and evaluated.
+
+| Metric | Logistic Regression | Random Forest |
+|---|---:|---:|
+| Accuracy | 82.50% | 78.33% |
+| Precision | 64.62% | 49.55% |
+| Recall | 40.78% | 53.40% |
+| F1-score | 50.00% | 51.40% |
+| ROC-AUC | 83.19% | 81.87% |
+
+Logistic Regression achieved higher accuracy and ROC-AUC. Random Forest achieved higher recall and F1-score.
+
+## Part C
+
+### Customer Segmentation and Revenue Analysis
+
+K-Means clustering was applied to 2,400 subscribers using 5 selected features and 4 clusters.
+
+| Segment | Subscribers |
 |---|---:|
-| Zero-shot Classification | 84.25% |
-| Few-shot Classification | 97.26% |
+| 0 | 456 |
+| 1 | 648 |
+| 2 | 798 |
+| 3 | 498 |
 
-Few-shot classification achieved better accuracy on the evaluated ticket dataset of 146 readable tickets.
+Revenue analysis covered 11,442 successful recharges with a total value of ₹6,457,573.
 
-## 9. Customer Support Features
+Monthly revenue was analyzed from October 2025 to March 2026. Revenue was also grouped by recharge channel.
 
-The Support Copilot provides:
+Generated outputs include customer segments, monthly revenue, channel revenue, and visualizations.
 
-- Customer question processing.
-- Relevant policy identification.
-- Subscriber information lookup.
-- Logistic Regression churn prediction.
-- Random Forest churn prediction.
-- Offline LLM testing through a mock client.
+## Part D
 
-## 10. Important Note
+### AI Support Copilot
 
-This project uses synthetic subscriber data for demonstration and learning purposes.
+The support copilot combines an offline mock LLM client, ticket classification, policy lookup, subscriber lookup, and churn predictions.
 
-The current LLM integration uses a mock LLM client for offline testing. It does not require a real API key.
+Ticket classification results on 146 readable tickets:
 
-## 11. Future Enhancements
+| Approach | Correct Predictions | Accuracy |
+|---|---:|---:|
+| Zero-shot | 123 | 84.25% |
+| Few-shot | 142 | 97.26% |
 
-- Integrate a real LLM API securely.
-- Develop an interactive customer support dashboard.
-- Improve ticket classification with additional training examples.
-- Add automated retention offer recommendations.
-- Deploy the application as a web-based support system.
+The few-shot approach used 13 examples. Four few-shot predictions were incorrect.
 
-## 12. Conclusion
+The LLM client was tested successfully using the offline mock LLM. It includes rate-limit retry handling.
 
-The Tata Play Subscriber Retention & Support Copilot demonstrates how Data Analytics, Machine Learning, and Generative AI can work together to support customer retention and customer service operations.
+## Limitations and Next Steps
 
-The project combines predictive analytics, customer segmentation, revenue analysis, ticket classification, policy retrieval, and subscriber-level churn prediction in one system.
+- The datasets are synthetic and do not represent actual Tata Play customer records.
+- Ticket classification results are based on a limited set of 146 readable tickets and may not generalize to real-world tickets.
+- Churn recall needs improvement, especially for identifying customers who may leave.
+- The current LLM integration uses a mock client rather than a live LLM API.
+- Future improvements include real LLM integration, more evaluation data, improved churn detection, and a customer support dashboard.
