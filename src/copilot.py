@@ -1,142 +1,263 @@
 
-import pandas as pd
-import joblib
+import sys
+import json
+import re
 from pathlib import Path
 
-print("Subscriber Support Copilot libraries imported successfully!")
+import pandas as pd
+import joblib
+from pydantic import BaseModel, ValidationError
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(BASE_DIR / "src"))
+
+from feature_engineering import build_features
+from llm_client import call_llm
 
 
-
-POLICY_DIR = BASE_DIR / "data" / "policies"
-
-policies = {}
-
-for file_path in POLICY_DIR.glob("*.txt"):
-    policies[file_path.stem] = file_path.read_text(encoding="utf-8")
-
-print("\nPolicy files loaded successfully!")
-
-for policy_name in policies:
-    print(policy_name)
+class RetentionBrief(BaseModel):
+    subscriber_id: str
+    risk_band: str
+    recommended_action: str
+    policy_source: str
 
 
-def find_relevant_policy(question):
-
-    question = question.lower()
-
-    if any(word in question for word in [
-        "cancel", "cancellation", "close", "closure", "disconnect"
-    ]):
-        return policies.get("cancellation_policy", "Policy not available.")
-
-    elif any(word in question for word in [
-        "plan", "upgrade", "downgrade", "pack"
-    ]):
-        return policies.get("plan_change_policy", "Policy not available.")
-
-    elif any(word in question for word in [
-        "recharge", "refund", "payment", "deducted", "charged"
-    ]):
-        return policies.get("recharge_and_refund_policy", "Policy not available.")
-
-    elif any(word in question for word in [
-        "offer", "discount", "retention"
-    ]):
-        return policies.get("retention_offers_policy", "Policy not available.")
-
-    elif any(word in question for word in [
-        "technical", "problem", "issue", "freezing",
-        "frozen", "signal", "picture", "screen",
-        "channels", "set top box", "not working"
-    ]):
-        return policies.get("technical_support_policy", "Policy not available.")
-
-    else:
-        return "No matching policy found."
+def load_policies():
+    """Load policy documents from the data directory."""
+    policy_dir = BASE_DIR / "data" / "policies"
+    return {
+        path.name: path.read_text(encoding="utf-8")
+        for path in policy_dir.glob("*.txt")
+    }
 
 
-SUBSCRIBER_FILE = BASE_DIR / "data" / "clean" / "subscribers.csv"
+def retrieve_policies(question, policies, top_k=3):
+    """Retrieve relevant policy documents using keyword overlap."""
+    words = set(re.findall(r"\w+", question.lower()))
 
-subscribers = pd.read_csv(SUBSCRIBER_FILE)
+    scores = []
+    for name, content in policies.items():
+        content_words = set(re.findall(r"\w+", content.lower()))
+        score = len(words.intersection(content_words))
+        scores.append((score, name, content))
 
-print("\nSubscriber dataset loaded successfully!")
-print("Total subscribers:", len(subscribers))
+    scores.sort(reverse=True)
 
-MODEL_DIR = BASE_DIR / "outputs"
+    selected = scores[:top_k]
 
-log_model = joblib.load(
-    MODEL_DIR / "logistic_regression_model.pkl"
-)
+    # Always include the retention policy.
+    retention = policies.get("retention_offers_policy.txt")
+    if retention:
+        selected = [
+            item for item in selected
+            if item[1] != "retention_offers_policy.txt"
+        ]
+        selected.insert(
+            0,
+            (999, "retention_offers_policy.txt", retention)
+        )
 
-rf_model = joblib.load(
-    MODEL_DIR / "random_forest_model.pkl"
-)
+    return selected[:top_k]
 
-print("\nBoth ML models loaded successfully!")
 
-def get_subscriber_details(subscriber_id):
+def build_brief(subscriber_id):
+    """Generate and validate one subscriber retention brief."""
 
-    subscriber_id = subscriber_id.strip().upper()
+    subscriber_id = str(subscriber_id).strip()
+
+    subscribers = pd.read_csv(
+        BASE_DIR / "data" / "clean" / "subscribers.csv"
+    )
 
     subscriber = subscribers[
-        subscribers["subscriber_id"].astype(str).str.upper()
-        == subscriber_id
+        subscribers["subscriber_id"].astype(str) == subscriber_id
     ]
 
     if subscriber.empty:
-        return None
+        raise ValueError(f"Subscriber not found: {subscriber_id}")
 
-    return subscriber.iloc[0]
+    # Load the latest churn model.
+    package = joblib.load(
+        BASE_DIR / "outputs" / "churn_model.joblib"
+    )
+    model = package["model"]
+    threshold = package["threshold"]
 
-print("\n================================")
-print("CUSTOMER SUPPORT COPILOT")
-print("================================")
+    # Reuse the existing feature engineering pipeline.
+    ids, X, y = build_features()
 
-customer_question = input("\nEnter customer question: ")
+    id_list = [str(value) for value in ids]
+    if subscriber_id not in id_list:
+        raise ValueError("Subscriber missing from model features.")
 
-selected_policy = find_relevant_policy(customer_question)
+    row_index = id_list.index(subscriber_id)
+    features = X.iloc[[row_index]]
 
-print("\nSelected Policy:")
-print(selected_policy)
+    probability = float(model.predict_proba(features)[0, 1])
 
+    if probability >= 0.40:
+        risk_band = "High"
+    elif probability >= 0.20:
+        risk_band = "Medium"
+    else:
+        risk_band = "Low"
 
-print("\nSUBSCRIBER LOOKUP")
+    # Verify the model's test predictions against saved scores.
+    test_scores = pd.read_csv(
+        BASE_DIR / "outputs" / "test_scores.csv"
+    )
+    saved_score = test_scores[
+        test_scores["subscriber_id"].astype(str) == subscriber_id
+    ]
 
-test_id = input("\nEnter Subscriber ID: ")
+    if not saved_score.empty:
+        expected = float(saved_score.iloc[0]["churn_probability"])
+        assert round(probability, 4) == round(expected, 4), (
+            f"Prediction mismatch for {subscriber_id}"
+        )
 
-customer = get_subscriber_details(test_id)
+    customer = subscriber.iloc[0]
+    tenure = int(customer["tenure_months"])
 
-if customer is not None:
-
-    print("\nCustomer Details:")
-    print(customer)
-
-    customer_features = customer.drop(
-        [
-            "subscriber_id",
-            "churned",
-            "closure_request_logged",
-            "next_cycle_recharge_inr"
-        ]
-    ).to_frame().T
-
-    log_prediction = log_model.predict(customer_features)[0]
-
-    rf_prediction = rf_model.predict(customer_features)[0]
-
-    print("\nCHURN PREDICTION")
-
-    print(
-        "Logistic Regression:",
-        "May Churn" if log_prediction == 1 else "Likely to Stay"
+    # Count failed recharges in the six-month data window.
+    recharges = pd.read_csv(
+        BASE_DIR / "data" / "clean" / "recharges.csv"
+    )
+    recharges["recharge_date"] = pd.to_datetime(
+        recharges["recharge_date"], errors="coerce"
     )
 
-    print(
-        "Random Forest:",
-        "May Churn" if rf_prediction == 1 else "Likely to Stay"
+    latest_date = recharges["recharge_date"].max()
+    cutoff = latest_date - pd.DateOffset(months=6)
+
+    failed = recharges[
+        (recharges["subscriber_id"].astype(str) == subscriber_id)
+        & (recharges["status"].astype(str).str.lower() == "failed")
+        & (recharges["recharge_date"] >= cutoff)
+    ]
+
+    failed_count = len(failed)
+
+    # Read the existing segment assignment.
+    segments = pd.read_csv(
+        BASE_DIR / "outputs" / "segments.csv"
+    )
+    segment_row = segments[
+        segments["subscriber_id"].astype(str) == subscriber_id
+    ]
+
+    segment = "Unknown"
+    if not segment_row.empty:
+        for column in ["segment", "segment_name", "cluster_name"]:
+            if column in segment_row.columns:
+                segment = str(segment_row.iloc[0][column])
+                break
+
+    policies = load_policies()
+
+    question = (
+        f"retention offer churn risk {risk_band} "
+        f"tenure {tenure} failed recharges {failed_count}"
+    )
+    retrieved = retrieve_policies(question, policies)
+
+    policy_context = "\n\n".join(
+        f"[{name}]\n{content}"
+        for _, name, content in retrieved
     )
 
-else:
-    print("\nSubscriber not found!")
+    user_content = (
+        f"subscriber_id: {subscriber_id}\n"
+        f"risk_band: {risk_band}\n"
+        f"tenure_months: {tenure}\n"
+        f"failed_recharges_6m: {failed_count}\n"
+        f"segment: {segment}\n"
+        f"churn_probability: {probability:.4f}\n"
+        f"POLICY CONTEXT:\n{policy_context}"
+    )
+
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "RETENTION BRIEF. "
+                "Use only the supplied policy context and subscriber facts. "
+                "Return JSON only with these four fields: subscriber_id, "
+                "risk_band, recommended_action, policy_source. "
+                "Do not invent offers or policy rules."
+            )
+        },
+        {
+            "role": "user",
+            "content": user_content
+        }
+    ]
+
+    response = call_llm(messages, temperature=0.0, max_tokens=300)
+    data = json.loads(response)
+
+    brief = RetentionBrief(**data)
+
+    # Consistency checks.
+    assert brief.subscriber_id == subscriber_id
+    assert brief.risk_band == risk_band
+
+
+    if risk_band != "High":
+        assert "No retention offer" in brief.recommended_action
+
+    return brief.model_dump() if hasattr(brief, "model_dump") else brief.dict()
+
+
+def main():
+    """Generate retention briefs for the top 15 priority subscribers."""
+
+    priority = pd.read_csv(
+        BASE_DIR / "outputs" / "retention_priority.csv"
+    )
+
+    if "revenue_at_risk" in priority.columns:
+        priority = priority.sort_values(
+            "revenue_at_risk", ascending=False
+        )
+
+    top_subscribers = (
+        priority["subscriber_id"].astype(str).head(15).tolist()
+    )
+
+    output_path = BASE_DIR / "outputs" / "retention_briefs.jsonl"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    results = []
+
+    for number, subscriber_id in enumerate(top_subscribers, start=1):
+        print(f"Generating brief {number}/15: {subscriber_id}")
+
+        brief = build_brief(subscriber_id)
+        results.append(brief)
+
+    with output_path.open("w", encoding="utf-8") as file:
+        for brief in results:
+            file.write(json.dumps(brief) + "\n")
+
+    print("\nRETENTION BRIEFS COMPLETED")
+    print("Briefs generated:", len(results))
+    print("Saved:", output_path)
+
+    print("\nRISK BAND SUMMARY")
+    print(
+        pd.Series([item["risk_band"] for item in results])
+        .value_counts()
+    )
+
+    print("\nOFFER SUMMARY")
+    print(
+        pd.Series([item["recommended_action"] for item in results])
+        .value_counts()
+    )
+
+
+if __name__ == "__main__":
+    main()
+

@@ -1,0 +1,3 @@
+model,hours_coefficient_mean,hours_coefficient_std
+Linear Regression,52.976816296572544,0.2853094585627459
+Ridge alpha 30,59.52734423911522,0.5569216424405504
